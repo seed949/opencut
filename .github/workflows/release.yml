@@ -20,11 +20,13 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
+      # NOTE: android-actions/setup-android@v3 is broken on current runners
+      # (its sdkmanager call fails with "Failed to find package 'tools'").
+      # ubuntu-latest already ships the Android SDK, so use sdkmanager directly.
       - name: Install platform 37
-        run: sdkmanager "platforms;android-37" "build-tools;37.0.0"
+        run: |
+          yes | sdkmanager --licenses || true
+          sdkmanager "platforms;android-37" "build-tools;37.0.0"
 
       - name: Decode keystore and write keystore.properties
         run: |
