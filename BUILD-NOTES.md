@@ -78,6 +78,22 @@ Aturan Fase 2: keystore yang sama, versionName `1.1.0-seed`, GitHub Release baru
 ### Kemajuan Fase 2
 
 - 8 Des ~20:05 WIB: rencana ditulis; mulai implementasi.
+- 8 Des ~20:30 WIB: **FASE 2 SELESAI + RILIS.** Semua 8 fitur masuk (lihat daftar di bawah), tidak ada yang dilewati. Commit lokal `4e2feb1` (implementasi) + `0927e25` (perbaikan test); remote main `4550f8d8` + `18df43f6` — SHA commit berbeda karena commit dibuat via Git Data API (author/committer API), tapi **tree identik** (`095eb313…` dan `7a0b0bc4…` terverifikasi sama di lokal dan remote). Push via script `/tmp/push_opencut.py` (Git Data API: blob → tree → commit → update ref); `git push` HTTPS tetap tidak bisa (tanpa kredensial).
+- Build `build.yml` run **48068868975 GAGAL** (1x): compile test — `TemplateTest.kt:115` nullable `String?` ke `find(String)` + ekspektasi ramp salah (4.375.000, benar 3.500.000). Diperbaiki commit `0927e25`, push ulang.
+- Build `build.yml` run **48069613976 SUKSES** (unit test 33 test incl. 11 baru + debug APK).
+- Release `release.yml` run **48070425742 SUKSES**. Tag `v1.0.3-seedtest` tetap menunjuk Fase 1 (`c027179`); tag baru **`v1.1.0-seed`** → `18df43f6`.
+- **APK Fase 2 terverifikasi:** https://github.com/seed949/opencut/releases/download/v1.1.0-seed/app-release.apk — 1.678.499 byte, file SHA-256 `46573ed4b8122ecfaa19c4c4a157128b419c656f1ca6cbc91aa6c8e5233cee81`, package `com.zaitxcode.opencut`, versionName `1.1.0-seed` (terbaca dari string pool AndroidManifest.xml), versionCode `5` (dari build.gradle.kts), fingerprint penanda tangan **B9:7D:B7:6C:31:0D:55:BA:CD:4E:F2:86:99:50:C7:D7:D6:E1:86:E2:2F:EB:17:CC:72:B7:7F:29:7A:45:A3:09** — **COCOK** dengan keystore (subjek CN=Seed9496, OU=OpenCut, O=Seed9496, L=Banyumas, ST=Jawa Tengah, C=ID, berlaku sampai 25 Apr 2054). Salinan lokal: `~/workspace/opencut-build/app-release-v110-seed.apk`. Keystore lokal sudah tidak ada (di-shred saat Fase 1); satu-satunya salinan tetap di GitHub Secrets.
+- **PERINGATAN VERIFIKASI:** script lama `/tmp/verify_apk.py` (parse struktur v2) MEMBERI HASH SALAH untuk APK ini (3D:9B… untuk Fase 1, A6:9A… untuk Fase 2) — jangan pakai lagi. Verifikasi benar memakai scan DER `30 82` di blok v2: script baru `/tmp/verify_apk2.py` (sertifikat asli di offset 68, panjang 901 byte, hash B9:7D… cocok di kedua APK).
+- **Fitur Fase 2 yang masuk (8/8):**
+  1. Template sekali ketuk — Drama 60 detik (6 slot @10 dtk + subtitle drama) + Jedag-jedug (8 slot 1–3 dtk + ramp-up tiap slot); ganti slot via picker; satu undo entry per template.
+  2. Auto caption offline — deteksi jeda suara (RMS 20 ms, ambang 0,02, jeda 400 ms); placeholder "[isi teks N]", gaya drama; UI menulis jujur BUKAN transkripsi.
+  3. Animasi teks — Fade, Geser dari bawah, Pop, Ketik per huruf; terlihat di preview + ikut ter-export (buildState dipakai preview dan export).
+  4. Drag teks/sticker di preview — mapping sentuh→kanvas (Y ke bawah), transient tanpa undo per gerakan, commit sekali saat lepas.
+  5. Undo/Redo terlihat — SUDAH ADA di base app (top bar), diverifikasi ada, tidak perlu kode baru.
+  6. Preset speed (Normal 1x, Lambat 0,5x, Cepat 2x, Ramp Lambat→Cepat, Ramp Cepat→Lambat) + kotak transisi antar klip di timeline (putih penuh = transisi terpasang, outline = belum; ketuk → buka panel Transition). Ramp via integral trapesium; target = source/1,25.
+  7. Waveform audio di timeline — decode offline maks 180 dtk, 240 bucket, cache per material.
+  8. Bahasa Indonesia — `AppLanguage.INDONESIAN("id")` + `values-id/strings.xml` lengkap + chip di layar Akun. Kunci baru di values-ar tidak ditambah (fallback Inggris).
+- **Yang belum dites di HP Seed:** SEMUA fitur Fase 2 (template, caption, animasi, drag, ramp, transisi, waveform, bahasa Indonesia) + APK Fase 1. Butuh tes: install menimpa Fase 1 (keystore sama → harus bisa tanpa uninstall), buka Template → pakai Drama 60 detik → ganti slot dengan video, cek subtitle drama + animasi, cek auto caption di klip bersuara, cek drag teks, cek ramp, cek waveform, ganti bahasa ke Indonesia, ekspor satu video dan cek animasi/ramp ikut ter-export.
 
 Fitur yang diminta (semuanya, di repo fork `seed949/opencut`):
 1. Template sekali ketuk: "Drama 60 detik" (9:16, 6 slot @10 detik + subtitle drama
