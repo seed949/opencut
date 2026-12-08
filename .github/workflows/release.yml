@@ -24,12 +24,15 @@ jobs:
       # (its sdkmanager call fails with "Failed to find package 'tools'").
       # ubuntu-latest already ships the Android SDK; call sdkmanager by full
       # path (it is not on PATH without the setup action).
-      - name: Install platform 37
+      # NOTE: SDK 37 diturunkan ke 36 (fork seed949, 8 Des 2026) — platforms;android-37
+      # tidak ada di repositori Google (manifest repository2-1.xml: platform terbaru
+      # android-36; channel canary pun kosong). Lihat gradle/libs.versions.toml.
+      - name: Install platform 36
         run: |
           SDKMANAGER=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -1)
           echo "sdkmanager: $SDKMANAGER"
           yes | "$SDKMANAGER" --licenses || true
-          "$SDKMANAGER" "platforms;android-37" "build-tools;37.0.0"
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.1.0"
 
       - name: Decode keystore and write keystore.properties
         run: |
