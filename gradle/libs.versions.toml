@@ -7,10 +7,15 @@ activityCompose = "1.13.0"
 lifecycle = "2.11.0"
 navigation = "2.10.2"
 serialization = "1.11.0"
-compileSdk = "37"
+# PENYIMPANGAN DARI UPSTREAM (fork seed949, 8 Des 2026): SDK 37 diturunkan ke 36.
+# platforms;android-37 TIDAK ADA di repositori Google (manifest repository2-1.xml
+# per 8 Des 2026: platform terbaru android-36; channel canary pun kosong) sehingga
+# build CI gagal. compileSdk/targetSdk/buildTools 37 -> 36. AGP/Kotlin/Compose
+# tetap versi upstream. Kembalikan ke 37 kalau Google merilis platform 37.
+compileSdk = "36"
 minSdk = "26"
-targetSdk = "37"
-buildTools = "37.0.0"
+targetSdk = "36"
+buildTools = "36.1.0"
 
 [libraries]
 junit = { group = "junit", name = "junit", version = "4.13.2" }
