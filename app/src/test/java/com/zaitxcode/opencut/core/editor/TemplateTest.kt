@@ -112,7 +112,10 @@ class TemplateTest {
             durationUs = 5_000_000L,
         )
         store.replaceSlotMaterial(segmentId, video)
-        assertEquals("hello", store.project.materials.find(store.project.segment(segmentId)?.second?.materialId)?.content)
+        val segment = store.project.segment(segmentId)?.second
+        assertNotNull(segment)
+        val material = segment?.let { store.project.materials.find(it.materialId) }
+        assertEquals("hello", material?.content)
         assertNull(store.project.materials.find("v1"))
     }
 

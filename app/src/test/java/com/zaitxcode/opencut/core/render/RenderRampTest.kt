@@ -55,8 +55,9 @@ class RenderRampTest {
         // 10 s of source over an 8 s target (10 / 1.25).
         assertEquals(0L, layer.sourceTimeUs(0L))
         assertEquals(10_000_000L, layer.sourceTimeUs(8_000_000L))
-        // Halfway through the target only 4.375 s of source has played.
-        assertEquals(4_375_000L, layer.sourceTimeUs(4_000_000L))
+        // Halfway through the 8 s target only 0.4375 * 8 s = 3.5 s of source
+        // has played (the ramp starts slow).
+        assertEquals(3_500_000L, layer.sourceTimeUs(4_000_000L))
     }
 
     @Test
