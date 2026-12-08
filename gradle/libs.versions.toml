@@ -1,17 +1,25 @@
 [versions]
 agp = "9.4.1"
 kotlin = "2.5.0-Beta1"
-composeBom = "2026.09.00"
-coreKtx = "1.19.1"
-activityCompose = "1.13.0"
-lifecycle = "2.11.0"
-navigation = "2.10.2"
+# PENYIMPANGAN DARI UPSTREAM (fork seed949, 8 Des 2026): library diturunkan ke
+# versi yang masih minta compileSdk 36 (bukan 37), karena platforms;android-37
+# TIDAK ADA di repositori Google dan versi upstream (BOM 2026.09.00, core-ktx
+# 1.19.1, activity-compose 1.13.0, lifecycle 2.11.0, navigation 2.10.2) semuanya
+# menuntut compileSdk 37 (gagal di checkReleaseAarMetadata). Set yang dipakai
+# di sini adalah set SDK-36 yang sudah terbukti (BOM 2026.06.01, core-ktx 1.18.0,
+# activity-compose 1.12.4, lifecycle 2.10.0, navigation 2.9.8).
+composeBom = "2026.06.01"
+coreKtx = "1.18.0"
+activityCompose = "1.12.4"
+lifecycle = "2.10.0"
+navigation = "2.9.8"
 serialization = "1.11.0"
 # PENYIMPANGAN DARI UPSTREAM (fork seed949, 8 Des 2026): SDK 37 diturunkan ke 36.
 # platforms;android-37 TIDAK ADA di repositori Google (manifest repository2-1.xml
 # per 8 Des 2026: platform terbaru android-36; channel canary pun kosong) sehingga
-# build CI gagal. compileSdk/targetSdk/buildTools 37 -> 36. AGP/Kotlin/Compose
-# tetap versi upstream. Kembalikan ke 37 kalau Google merilis platform 37.
+# build CI gagal. compileSdk/targetSdk/buildTools 37 -> 36. AGP/Kotlin tetap
+# versi upstream; library AndroidX diturunkan (lihat atas). Kembalikan ke 37
+# kalau Google merilis platform 37.
 compileSdk = "36"
 minSdk = "26"
 targetSdk = "36"
