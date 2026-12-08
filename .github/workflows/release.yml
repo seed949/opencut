@@ -22,11 +22,14 @@ jobs:
 
       # NOTE: android-actions/setup-android@v3 is broken on current runners
       # (its sdkmanager call fails with "Failed to find package 'tools'").
-      # ubuntu-latest already ships the Android SDK, so use sdkmanager directly.
+      # ubuntu-latest already ships the Android SDK; call sdkmanager by full
+      # path (it is not on PATH without the setup action).
       - name: Install platform 37
         run: |
-          yes | sdkmanager --licenses || true
-          sdkmanager "platforms;android-37" "build-tools;37.0.0"
+          SDKMANAGER=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -1)
+          echo "sdkmanager: $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses || true
+          "$SDKMANAGER" "platforms;android-37" "build-tools;37.0.0"
 
       - name: Decode keystore and write keystore.properties
         run: |
