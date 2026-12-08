@@ -4,7 +4,9 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.zaitxcode.opencut.core.audio.AudioAnalysis
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import com.zaitxcode.opencut.core.media.ClipThumbnails
 import com.zaitxcode.opencut.core.editor.CaptionSegment
 import com.zaitxcode.opencut.core.editor.EditorStore
 import com.zaitxcode.opencut.core.editor.newProject
@@ -87,6 +89,12 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     val waveforms: StateFlow<Map<String, List<Float>>> = _waveforms.asStateFlow()
 
     private val waveformRequested = mutableSetOf<String>()
+
+    /** Filmstrip thumbnails per segment id, for the timeline (Fase 3, 8 Des 2026). */
+    private val _thumbnails = MutableStateFlow<Map<String, List<ImageBitmap>>>(emptyMap())
+    val thumbnails: StateFlow<Map<String, List<ImageBitmap>>> = _thumbnails.asStateFlow()
+
+    private val thumbnailRequested = mutableSetOf<String>()
 
     private var store: EditorStore? = null
 
@@ -330,6 +338,29 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 }.getOrNull()
             } ?: return@launch
             _waveforms.value = _waveforms.value + (materialId to peaks)
+        }
+    }
+
+    /**
+     * Computes the filmstrip thumbnails of a clip in the background, once per
+     * segment. Cheap to call repeatedly: already requested segments are skipped.
+     * A failure (unreadable media, no frames) simply leaves the clip without
+     * thumbnails — the timeline falls back to the colour block (Fase 3).
+     */
+    fun requestThumbnails(
+        segmentId: String,
+        uri: String,
+        startUs: Long,
+        endUs: Long,
+        isImage: Boolean,
+    ) {
+        if (_thumbnails.value.containsKey(segmentId) || !thumbnailRequested.add(segmentId)) return
+        viewModelScope.launch {
+            val frames = withContext(Dispatchers.IO) {
+                ClipThumbnails.extractFrames(getApplication(), uri, startUs, endUs, isImage)
+            } ?: return@launch
+            if (frames.isEmpty()) return@launch
+            _thumbnails.value = _thumbnails.value + (segmentId to frames.map { it.asImageBitmap() })
         }
     }
 

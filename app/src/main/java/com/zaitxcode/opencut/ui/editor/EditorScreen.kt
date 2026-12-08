@@ -5,13 +5,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -24,22 +29,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.zaitxcode.opencut.R
 import com.zaitxcode.opencut.core.editor.newProject
 import com.zaitxcode.opencut.ui.editor.panel.PanelHost
 import com.zaitxcode.opencut.ui.editor.panel.Tool
-import androidx.compose.ui.res.stringResource
-import com.zaitxcode.opencut.R
 
 /**
  * The main editing screen.
  *
- * The layout mirrors a classic mobile editor: a compact top bar, the preview canvas,
- * a horizontally scrollable tool dock, the active tool panel and the timeline.
+ * Fase 3 (8 Des 2026): the layout now follows CapCut's three zones — a big
+ * preview on top, the filmstrip timeline in the middle, and the tool dock at
+ * the very bottom. The active tool panel slides in between the timeline and
+ * the dock, like a bottom sheet. The old order (dock above the timeline, two
+ * rows of tools) is gone.
  */
 @Composable
 fun EditorScreen(
@@ -58,6 +68,7 @@ fun EditorScreen(
     val canUndo by viewModel.canUndo.collectAsStateWithLifecycle()
     val canRedo by viewModel.canRedo.collectAsStateWithLifecycle()
     val waveforms by viewModel.waveforms.collectAsStateWithLifecycle()
+    val thumbnails by viewModel.thumbnails.collectAsStateWithLifecycle()
 
     LaunchedEffect(projectId) {
         if (!viewModel.isOpen) {
@@ -79,6 +90,27 @@ fun EditorScreen(
                 if (!isAudio || material.path.isBlank()) continue
                 val uri = uris[material.id]?.toString() ?: material.path
                 viewModel.requestWaveform(material.id, uri, segment.source.start, segment.source.end)
+            }
+        }
+    }
+
+    // Fase 3: lazily extract filmstrip thumbnails for video/image clips.
+    LaunchedEffect(project) {
+        val uris = viewModel.uris.value
+        for (track in project.tracks) {
+            for (segment in track.segments) {
+                val material = project.materials.find(segment.materialId) ?: continue
+                val isVideoOrImage = material.kind == com.zaitxcode.opencut.core.model.MaterialKind.VIDEO ||
+                    material.kind == com.zaitxcode.opencut.core.model.MaterialKind.IMAGE
+                if (!isVideoOrImage || material.path.isBlank()) continue
+                val uri = uris[material.id]?.toString() ?: material.path
+                viewModel.requestThumbnails(
+                    segment.id,
+                    uri,
+                    segment.source.start,
+                    segment.source.end,
+                    material.kind == com.zaitxcode.opencut.core.model.MaterialKind.IMAGE,
+                )
             }
         }
     }
@@ -107,9 +139,6 @@ fun EditorScreen(
         PreviewPane(
             project = project,
             playheadUs = playheadUs,
-            playing = playing,
-            onTogglePlay = { viewModel.setPlaying(!playing) },
-            onSeek = viewModel::seek,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
@@ -120,19 +149,13 @@ fun EditorScreen(
             onDragCancel = viewModel::cancelDragLayer,
         )
 
-        DockBar(
-            activeTool = activeTool,
-            onSelect = { tool -> activeTool = if (activeTool == tool) null else tool },
+        TransportRow(
+            playing = playing,
+            playheadUs = playheadUs,
+            durationUs = project.durationUs,
+            canvasRatio = project.canvas.ratio,
+            onTogglePlay = { viewModel.setPlaying(!playing) },
         )
-
-        activeTool?.let { tool ->
-            PanelHost(
-                tool = tool,
-                project = project,
-                selectedSegment = viewModel.selectedSegment,
-                viewModel = viewModel,
-            )
-        }
 
         TimelineView(
             project = project,
@@ -146,10 +169,25 @@ fun EditorScreen(
             onMoveSegment = viewModel::moveSegment,
             onTrimSegment = viewModel::trimSegment,
             waveforms = waveforms,
+            thumbnails = thumbnails,
             onTransitionTap = { segmentId ->
                 viewModel.select(segmentId)
                 activeTool = Tool.TRANSITION
             },
+        )
+
+        activeTool?.let { tool ->
+            PanelHost(
+                tool = tool,
+                project = project,
+                selectedSegment = viewModel.selectedSegment,
+                viewModel = viewModel,
+            )
+        }
+
+        DockBar(
+            activeTool = activeTool,
+            onSelect = { tool -> activeTool = if (activeTool == tool) null else tool },
         )
     }
 }
@@ -197,13 +235,66 @@ private fun EditorTopBar(
                 tint = if (canRedo) MaterialTheme.colorScheme.onBackground else Color.DarkGray,
             )
         }
-        Text(
-            text = stringResource(R.string.editor_export),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
+        // Fase 3: Export is a filled pill button, like CapCut's top-right
+        // export — the old plain text link was easy to miss.
+        Box(
             modifier = Modifier
+                .padding(end = 8.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(MaterialTheme.colorScheme.primary)
                 .clickable(onClick = onExport)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = stringResource(R.string.editor_export),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+            )
+        }
+    }
+}
+
+/**
+ * Play/pause + time readout under the preview (Fase 3, like CapCut's
+ * transport row). The play button used to float over the video itself.
+ */
+@Composable
+private fun TransportRow(
+    playing: Boolean,
+    playheadUs: Long,
+    durationUs: Long,
+    canvasRatio: String,
+    onTogglePlay: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(
+            onClick = onTogglePlay,
+            modifier = Modifier.size(36.dp),
+        ) {
+            Icon(
+                imageVector = if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                contentDescription = if (playing) stringResource(R.string.editor_pause)
+                else stringResource(R.string.editor_play),
+                tint = MaterialTheme.colorScheme.onBackground,
+            )
+        }
+        Text(
+            text = "${formatTimelineTime(playheadUs)} / ${formatTimelineTime(durationUs)}",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.weight(1f))
+        Text(
+            text = canvasRatio,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

@@ -92,14 +92,28 @@ fun PanelHost(
     selectedSegment: Segment?,
     viewModel: EditorViewModel,
 ) {
+    // Fase 3: the panel is a bottom sheet — rounded top corners and a small
+    // drag handle, like CapCut's tool sheets.
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .height(200.dp)
+            .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
             .background(MaterialTheme.colorScheme.surface)
             .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        when (tool) {
+        Box(
+            modifier = Modifier
+                .width(36.dp)
+                .height(4.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+        )
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            when (tool) {
             Tool.MEDIA -> MediaPanel(viewModel)
             Tool.TEMPLATE -> TemplatePanel(selectedSegment, viewModel)
             Tool.AUDIO -> AudioPanel(selectedSegment, viewModel)
@@ -113,6 +127,7 @@ fun PanelHost(
             Tool.CANVAS -> CanvasPanel(project, viewModel)
             Tool.CROP -> CropPanel(selectedSegment, viewModel)
             Tool.KEYFRAME -> KeyframePanel(selectedSegment, viewModel)
+            }
         }
     }
 }

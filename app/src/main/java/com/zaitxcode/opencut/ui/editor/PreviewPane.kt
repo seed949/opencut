@@ -4,13 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -26,14 +19,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.zaitxcode.opencut.core.model.MaterialKind
 import com.zaitxcode.opencut.core.model.Project
 import com.zaitxcode.opencut.core.model.Segment
 import com.zaitxcode.opencut.core.render.PreviewRenderer
-import androidx.compose.ui.res.stringResource
-import com.zaitxcode.opencut.R
 
 /**
  * The preview surface.
@@ -41,14 +31,15 @@ import com.zaitxcode.opencut.R
  * A [GLSurfaceView] renders the project with OpenGL. The renderer receives an
  * immutable snapshot of the project on every change, so the UI thread never blocks
  * on the GL thread.
+ *
+ * Fase 3 (8 Des 2026): the play/pause button no longer floats over the preview —
+ * it lives in the transport row under the preview, like CapCut, so the video
+ * itself is never covered.
  */
 @Composable
 fun PreviewPane(
     project: Project,
     playheadUs: Long,
-    playing: Boolean,
-    onTogglePlay: () -> Unit,
-    onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
     /** Selected segment, for dragging text/sticker layers on the preview (Fase 2). */
     selectedSegment: Segment? = null,
@@ -123,19 +114,6 @@ fun PreviewPane(
             factory = { textureView },
             modifier = Modifier.fillMaxSize(),
         )
-        IconButton(
-            onClick = onTogglePlay,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 8.dp)
-                .size(40.dp),
-        ) {
-            Icon(
-                imageVector = if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
-                contentDescription = if (playing) stringResource(R.string.editor_pause) else stringResource(R.string.editor_play),
-                tint = Color.White,
-            )
-        }
     }
 }
 

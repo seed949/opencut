@@ -2,16 +2,17 @@ package com.zaitxcode.opencut.ui.editor
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -54,9 +55,10 @@ private data class DockEntry(
 /**
  * Every tool of the editor.
  *
- * The list is laid out on two rows (seven and six) so that all of them stay
- * visible: a tool that has to be discovered by scrolling is a tool that does
- * not exist for most of the users.
+ * Fase 3 (8 Des 2026): one horizontally scrollable row, like CapCut's bottom
+ * toolbar — icon + label per tool, swipe sideways to reach the rest. The old
+ * two-row grid showed everything at once but ate a third of the screen and
+ * looked nothing like a video editor.
  */
 private val dockEntries = listOf(
     DockEntry(Tool.TEMPLATE, R.string.tool_template, Icons.Default.Dashboard),
@@ -74,12 +76,13 @@ private val dockEntries = listOf(
     DockEntry(Tool.KEYFRAME, R.string.tool_keyframe, Icons.Default.Videocam),
 )
 
-private const val TOOLS_PER_ROW = 7
+private const val TOOL_BUTTON_WIDTH = 62
 
 /**
- * The tool bar at the bottom of the editor.
+ * The tool bar at the bottom of the editor (Fase 3: single scrollable row).
  *
- * Every entry opens the matching tool panel; tapping the active entry closes it.
+ * Every entry opens the matching tool panel above the bar; tapping the active
+ * entry closes it.
  */
 @Composable
 fun DockBar(
@@ -87,21 +90,17 @@ fun DockBar(
     onSelect: (Tool) -> Unit,
 ) {
     Column {
-        dockEntries.chunked(TOOLS_PER_ROW).forEach { row ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-            ) {
-                row.forEach { entry ->
-                    ToolButton(
-                        entry = entry,
-                        selected = activeTool == entry.tool,
-                        onClick = { onSelect(entry.tool) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+        ) {
+            items(dockEntries) { entry ->
+                ToolButton(
+                    entry = entry,
+                    selected = activeTool == entry.tool,
+                    onClick = { onSelect(entry.tool) },
+                    modifier = Modifier.width(TOOL_BUTTON_WIDTH.dp),
+                )
             }
         }
         Box(

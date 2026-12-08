@@ -27,12 +27,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.zaitxcode.opencut.core.model.MaterialKind
 import com.zaitxcode.opencut.core.model.Project
@@ -72,6 +77,8 @@ fun TimelineView(
     onTrimSegment: (String, Long, Long) -> Unit,
     /** Waveform peaks per material id (Fase 2, 8 Des 2026). */
     waveforms: Map<String, List<Float>> = emptyMap(),
+    /** Filmstrip thumbnails per segment id (Fase 3, 8 Des 2026). */
+    thumbnails: Map<String, List<ImageBitmap>> = emptyMap(),
     /** Called with the incoming segment id when a transition box is tapped. */
     onTransitionTap: (String) -> Unit = {},
 ) {
@@ -226,7 +233,7 @@ fun TimelineView(
                     },
             ) {
                 trackWidthPx = size.width
-                drawTracks(project, pxPerSecond, selectedSegmentId, dragState, waveforms)
+                drawTracks(project, pxPerSecond, selectedSegmentId, dragState, waveforms, thumbnails)
             }
         }
     }
@@ -308,6 +315,7 @@ private fun DrawScope.drawTracks(
     selectedSegmentId: String?,
     dragState: DragState?,
     waveforms: Map<String, List<Float>> = emptyMap(),
+    thumbnails: Map<String, List<ImageBitmap>> = emptyMap(),
 ) {
     val trackHeight = size.height / project.tracks.size.coerceAtLeast(1)
     project.tracks.forEachIndexed { index, track ->
@@ -349,12 +357,55 @@ private fun DrawScope.drawTracks(
                 else -> Color(0xFF3A7AFE)
             }
             val selected = segment.id == selectedSegmentId
-            drawRoundRect(
-                color = color.copy(alpha = if (selected) 1f else 0.75f),
-                topLeft = Offset(left, top + 4f),
-                size = Size(width, trackHeight - 8f),
-                cornerRadius = CornerRadius(6f, 6f),
-            )
+            val clipTop = top + 4f
+            val clipHeight = trackHeight - 8f
+            // Fase 3: filmstrip — the clip's own frames tiled across its width,
+            // like CapCut. Falls back to the flat colour block when there are
+            // no thumbnails (yet, or extraction failed).
+            val thumbs = thumbnails[segment.id]
+            if (thumbs != null && thumbs.isNotEmpty() &&
+                (material?.kind == MaterialKind.VIDEO || material?.kind == MaterialKind.IMAGE)
+            ) {
+                val clipPath = Path().apply {
+                    addRoundRect(
+                        RoundRect(
+                            left, clipTop, left + width, clipTop + clipHeight,
+                            CornerRadius(6f, 6f),
+                        ),
+                    )
+                }
+                clipPath(clipPath) {
+                    var x = left
+                    var index = 0
+                    while (x < left + width) {
+                        val thumb = thumbs[index % thumbs.size]
+                        val thumbWidth = thumb.width.toFloat() / thumb.height * clipHeight
+                        drawImage(
+                            image = thumb,
+                            dstOffset = IntOffset(x.toInt(), clipTop.toInt()),
+                            dstSize = IntSize(
+                                thumbWidth.toInt().coerceAtLeast(1),
+                                clipHeight.toInt(),
+                            ),
+                        )
+                        x += thumbWidth
+                        index++
+                    }
+                    // Light tint so the clip type stays readable over the frames.
+                    drawRect(
+                        color = color.copy(alpha = 0.25f),
+                        topLeft = Offset(left, clipTop),
+                        size = Size(width, clipHeight),
+                    )
+                }
+            } else {
+                drawRoundRect(
+                    color = color.copy(alpha = if (selected) 1f else 0.75f),
+                    topLeft = Offset(left, clipTop),
+                    size = Size(width, clipHeight),
+                    cornerRadius = CornerRadius(6f, 6f),
+                )
+            }
             if (selected) {
                 drawRoundRect(
                     color = Color.White,
