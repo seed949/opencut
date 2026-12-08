@@ -4,6 +4,8 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.zaitxcode.opencut.core.audio.AudioAnalysis
+import com.zaitxcode.opencut.core.editor.CaptionSegment
 import com.zaitxcode.opencut.core.editor.EditorStore
 import com.zaitxcode.opencut.core.editor.newProject
 import com.zaitxcode.opencut.core.media.MediaKind
@@ -18,6 +20,7 @@ import com.zaitxcode.opencut.core.model.MaterialKind
 import com.zaitxcode.opencut.core.model.Project
 import com.zaitxcode.opencut.core.model.Segment
 import com.zaitxcode.opencut.core.model.TransitionSpec
+import com.zaitxcode.opencut.core.model.Transform
 import com.zaitxcode.opencut.core.store.ProjectStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -67,6 +70,23 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     /** Uri of every imported media item, keyed by material id. */
     private val _uris = MutableStateFlow<Map<String, Uri>>(emptyMap())
     val uris: StateFlow<Map<String, Uri>> = _uris.asStateFlow()
+
+    // ------------------------------------------------------------ Fase 2 ---
+
+    /** Auto-caption run state (Fase 2, 8 Des 2026). */
+    enum class CaptionStatus { IDLE, WORKING, NONE, FAILED, DONE }
+
+    private val _captionStatus = MutableStateFlow(CaptionStatus.IDLE)
+    val captionStatus: StateFlow<CaptionStatus> = _captionStatus.asStateFlow()
+
+    private val _captionCount = MutableStateFlow(0)
+    val captionCount: StateFlow<Int> = _captionCount.asStateFlow()
+
+    /** Waveform peaks per material id, for the timeline (Fase 2, 8 Des 2026). */
+    private val _waveforms = MutableStateFlow<Map<String, List<Float>>>(emptyMap())
+    val waveforms: StateFlow<Map<String, List<Float>>> = _waveforms.asStateFlow()
+
+    private val waveformRequested = mutableSetOf<String>()
 
     private var store: EditorStore? = null
 
@@ -200,7 +220,140 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setSpeed(speed: Float) = mutate { selectedSegment?.let { setSpeed(it.id, speed) } }
 
+    /** Applies a speed ramp preset ("ramp-up" / "ramp-down") to the selected clip. */
+    fun setSpeedRamp(mode: String) = mutate { selectedSegment?.let { setSpeedRamp(it.id, mode) } }
+
     fun setVolume(volume: Float) = mutate { selectedSegment?.let { setVolume(it.id, volume) } }
+
+    /** Material of the currently selected segment, if any. */
+    fun selectedMaterial(): Material? {
+        val segment = selectedSegment ?: return null
+        return project.value.materials.find(segment.materialId)
+    }
+
+    /** True when the selected segment is an empty template slot. */
+    fun isTemplateSlot(): Boolean = selectedMaterial()?.category == "template-slot"
+
+    // ------------------------------------------------------------ Fase 2 ---
+
+    /** Sets the text animation of the selected text/sticker layer. */
+    fun setTextAnimation(type: String) =
+        mutate { selectedSegment?.let { setTextAnimation(it.id, type) } }
+
+    /** Replaces the text of the selected text layer. */
+    fun updateText(content: String) =
+        mutate { selectedSegment?.let { updateText(it.id, content) } }
+
+    /** Replaces the whole project with a one-tap template. */
+    fun applyTemplate(templateId: String) = mutate { applyTemplate(templateId) }
+
+    /**
+     * Imports one video/photo and uses it to fill the selected template slot.
+     * Audio files cannot fill a slot.
+     */
+    fun importSlotMedia(uris: List<Uri>) {
+        val segment = selectedSegment ?: return
+        if (uris.isEmpty()) return
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            val imported = probeImported(app, uris.first()) ?: return@launch
+            val (material, local) = imported
+            if (material.kind != MaterialKind.VIDEO && material.kind != MaterialKind.IMAGE) {
+                return@launch
+            }
+            _uris.value = _uris.value + (material.id to local)
+            mutate { replaceSlotMaterial(segment.id, material) }
+        }
+    }
+
+    /**
+     * Detects speech pauses in the selected audio/video clip and adds one
+     * caption placeholder per part. The texts are NOT transcriptions — the
+     * user fills them in (Fase 2, 8 Des 2026).
+     */
+    fun autoCaption() {
+        val segment = selectedSegment ?: return
+        val active = store ?: return
+        val material = active.project.materials.find(segment.materialId) ?: return
+        if (material.kind != MaterialKind.AUDIO && material.kind != MaterialKind.VIDEO) return
+        if (material.kind == MaterialKind.VIDEO && !material.hasAudio) return
+        if (material.path.isBlank() || _captionStatus.value == CaptionStatus.WORKING) return
+        _captionStatus.value = CaptionStatus.WORKING
+        viewModelScope.launch {
+            val speech = withContext(Dispatchers.IO) {
+                runCatching {
+                    val app = getApplication<Application>()
+                    val uri = _uris.value[material.id]?.toString() ?: material.path
+                    val decoded = AudioAnalysis.decodeRange(
+                        app, uri, segment.source.start, segment.source.end,
+                    ) ?: return@runCatching null
+                    AudioAnalysis.speechSegments(decoded, segment.source.start)
+                }.getOrNull()
+            }
+            if (speech == null) {
+                _captionStatus.value = CaptionStatus.FAILED
+                return@launch
+            }
+            if (speech.isEmpty()) {
+                _captionStatus.value = CaptionStatus.NONE
+                return@launch
+            }
+            // Map source time to timeline time (uniform speed only).
+            val speed = segment.speed.coerceAtLeast(0.1f)
+            val captions = speech.map { part ->
+                val offset = part.startUs - segment.source.start
+                CaptionSegment(
+                    startUs = segment.target.start + (offset / speed).toLong(),
+                    durationUs = (part.durationUs / speed).toLong().coerceAtLeast(500_000L),
+                )
+            }
+            mutate { addCaptions(captions) }
+            _captionCount.value = captions.size
+            _captionStatus.value = CaptionStatus.DONE
+        }
+    }
+
+    /**
+     * Computes the timeline waveform of a clip in the background, once per
+     * material. Cheap to call repeatedly: already requested materials are
+     * skipped.
+     */
+    fun requestWaveform(materialId: String, uri: String, startUs: Long, endUs: Long) {
+        if (_waveforms.value.containsKey(materialId) || !waveformRequested.add(materialId)) return
+        viewModelScope.launch {
+            val peaks = withContext(Dispatchers.IO) {
+                runCatching {
+                    val app = getApplication<Application>()
+                    val decoded = AudioAnalysis.decodeRange(app, uri, startUs, endUs)
+                        ?: return@runCatching null
+                    AudioAnalysis.waveformPeaks(decoded)
+                }.getOrNull()
+            } ?: return@launch
+            _waveforms.value = _waveforms.value + (materialId to peaks)
+        }
+    }
+
+    /** Live-moves the selected text/sticker layer while the user drags it on the preview. */
+    fun dragLayer(nx: Float, ny: Float) {
+        val active = store ?: return
+        val segment = selectedSegment ?: return
+        active.updateClipTransient(segment.id) { it.copy(transform = Transform(nx, ny)) }
+        publish(active)
+    }
+
+    /** Commits an in-progress preview drag as one undo entry. */
+    fun endDragLayer() {
+        val active = store ?: return
+        active.commitTransient()
+        publish(active)
+    }
+
+    /** Discards an in-progress preview drag. */
+    fun cancelDragLayer() {
+        val active = store ?: return
+        active.cancelTransient()
+        publish(active)
+    }
 
     fun setMuted(muted: Boolean) = mutate { selectedSegment?.let { setMuted(it.id, muted) } }
 
@@ -264,28 +417,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         if (uris.isEmpty()) return
         viewModelScope.launch {
             val app = getApplication<Application>()
-            val imported = withContext(Dispatchers.IO) {
-                uris.mapNotNull { uri ->
-                    val local = copyIntoStorage(app, uri)
-                    val info = MediaProbe.probe(app, local) ?: return@mapNotNull null
-                    val kind = when (info.kind) {
-                        MediaKind.IMAGE -> MaterialKind.IMAGE
-                        MediaKind.AUDIO -> MaterialKind.AUDIO
-                        MediaKind.VIDEO -> MaterialKind.VIDEO
-                    }
-                    Material(
-                        id = UUID.randomUUID().toString(),
-                        kind = kind,
-                        path = local.toString(),
-                        name = fileNameOf(uri),
-                        durationUs = info.durationUs,
-                        width = info.displayWidth,
-                        height = info.displayHeight,
-                        frameRate = info.frameRate,
-                        hasAudio = info.hasAudio,
-                    ) to local
-                }
-            }
+            val imported = uris.mapNotNull { probeImported(app, it) }
             if (imported.isEmpty()) return@launch
             _uris.value = _uris.value + imported.associate { it.first.id to it.second }
             mutate {
@@ -293,6 +425,29 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
     }
+
+    /** Copies a picked document into app storage and probes it. Null when unreadable. */
+    private suspend fun probeImported(app: Application, uri: Uri): Pair<Material, Uri>? =
+        withContext(Dispatchers.IO) {
+            val local = copyIntoStorage(app, uri)
+            val info = MediaProbe.probe(app, local) ?: return@withContext null
+            val kind = when (info.kind) {
+                MediaKind.IMAGE -> MaterialKind.IMAGE
+                MediaKind.AUDIO -> MaterialKind.AUDIO
+                MediaKind.VIDEO -> MaterialKind.VIDEO
+            }
+            Material(
+                id = UUID.randomUUID().toString(),
+                kind = kind,
+                path = local.toString(),
+                name = fileNameOf(uri),
+                durationUs = info.durationUs,
+                width = info.displayWidth,
+                height = info.displayHeight,
+                frameRate = info.frameRate,
+                hasAudio = info.hasAudio,
+            ) to local
+        }
 
     /**
      * Copies a picked document into `files/media` and returns the local uri.

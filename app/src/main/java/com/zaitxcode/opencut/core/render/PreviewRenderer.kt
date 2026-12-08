@@ -14,7 +14,10 @@ import com.zaitxcode.opencut.core.model.Clip
 import com.zaitxcode.opencut.core.model.FilterSpec
 import com.zaitxcode.opencut.core.model.MaterialKind
 import com.zaitxcode.opencut.core.model.Project
+import com.zaitxcode.opencut.core.model.Scale
+import com.zaitxcode.opencut.core.model.SpeedSpec
 import com.zaitxcode.opencut.core.model.TrackType
+import com.zaitxcode.opencut.core.model.Transform
 import java.util.concurrent.ConcurrentHashMap
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
@@ -38,7 +41,60 @@ data class RenderLayer(
     val targetStartUs: Long,
     val targetDurationUs: Long,
     val speed: Float,
-)
+    /** Text rendering style ("drama" = bold white subtitle, black outline, bottom). */
+    val textStyle: String = "",
+    /** Text animation type ("none", "fade", "slide", "pop", "typewriter"). */
+    val animationType: String = "none",
+    /** Visible characters for typewriter animation; -1 means the whole text. */
+    val typewriterChars: Int = -1,
+    /** Curve speed ramp; null means uniform [speed]. (Fase 2, 8 Des 2026.) */
+    val speedSpec: SpeedSpec? = null,
+) {
+    /**
+     * Maps a timeline offset (us from the layer start) to a source time.
+     *
+     * Without a ramp this is the old linear mapping. With a ramp the speed
+     * curve is integrated with the trapezoid rule, so a slow start really
+     * plays the beginning of the clip in slow motion and a fast end catches
+     * up — the whole source is still consumed exactly once over the target
+     * duration when the target was sized with [averageRampSpeed].
+     */
+    fun sourceTimeUs(offsetUs: Long): Long {
+        val spec = speedSpec ?: return sourceStartUs + (offsetUs * speed).toLong()
+        val total = targetDurationUs.coerceAtLeast(1L)
+        val t = (offsetUs.toDouble() / total.toDouble()).coerceIn(0.0, 1.0)
+        return sourceStartUs + (integrateRamp(spec, t) * total).toLong()
+    }
+}
+
+/**
+ * Trapezoid integral of a [SpeedSpec] curve from 0 to [t] (t in 0..1).
+ * At t = 1 this equals the average speed of the ramp.
+ */
+internal fun integrateRamp(spec: SpeedSpec, t: Double): Double {
+    val points = spec.curvePoints
+    if (points.isEmpty()) return t
+    var area = 0.0
+    var prevX = 0.0
+    var prevY = points.first().y.toDouble()
+    for (p in points) {
+        val x = p.x.toDouble()
+        val y = p.y.toDouble()
+        if (t <= x) {
+            val span = (x - prevX).coerceAtLeast(1e-9)
+            val yAtT = prevY + (y - prevY) * ((t - prevX) / span)
+            return area + (prevY + yAtT) / 2.0 * (t - prevX)
+        }
+        area += (prevY + y) / 2.0 * (x - prevX)
+        prevX = x
+        prevY = y
+    }
+    // Past the last point: hold the last speed.
+    return area + prevY * (t - prevX)
+}
+
+/** Average speed of a ramp (its integral over the whole clip), e.g. 1.25 for 0.5 -> 2.0. */
+internal fun averageRampSpeed(spec: SpeedSpec): Double = integrateRamp(spec, 1.0)
 
 enum class LayerKind {
     VIDEO,
@@ -72,6 +128,8 @@ class PreviewRenderer(private val context: Context) {
 
     private val decoders = ConcurrentHashMap<String, VideoDecoder>()
     private val textures = ConcurrentHashMap<String, Int>()
+    /** Segment id -> current bitmap cache key (segmentId:chars), for typewriter cleanup. */
+    private val textTextureKeys = ConcurrentHashMap<String, String>()
     private val composer = FrameComposer()
 
     fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
@@ -128,7 +186,7 @@ class PreviewRenderer(private val context: Context) {
             val decoder = decoderFor(layer)
             decoder?.let {
                 val offsetUs = state.playheadUs - layer.targetStartUs
-                val sourceTimeUs = layer.sourceStartUs + (offsetUs * layer.speed).toLong()
+                val sourceTimeUs = layer.sourceTimeUs(offsetUs)
                 if (sourceTimeUs + FRAME_TOLERANCE_US < it.lastFrameTimeUs) {
                     it.seekTo(sourceTimeUs)
                 }
@@ -139,7 +197,18 @@ class PreviewRenderer(private val context: Context) {
         }
 
         LayerKind.IMAGE, LayerKind.TEXT, LayerKind.STICKER -> {
-            textures.getOrPut(layer.segmentId) {
+            // Typewriter layers re-render per visible character count, so the
+            // cache key includes it. When the key for a segment changes the
+            // old texture is deleted so typewriter previews do not leak GL
+            // textures (Fase 2, 8 Des 2026).
+            val key = "${layer.segmentId}:${layer.typewriterChars}"
+            val oldKey = textTextureKeys.put(layer.segmentId, key)
+            if (oldKey != null && oldKey != key) {
+                textures.remove(oldKey)?.let { oldTexture ->
+                    GLES20.glDeleteTextures(1, intArrayOf(oldTexture), 0)
+                }
+            }
+            textures.getOrPut(key) {
                 GlUtil.createTextureFromBitmap(LayerBitmaps.render(layer))
             }
         }
@@ -161,6 +230,7 @@ class PreviewRenderer(private val context: Context) {
         decoders.values.forEach { runCatching { it.release() } }
         decoders.clear()
         textures.clear()
+        textTextureKeys.clear()
     }
 
     companion object {
@@ -210,6 +280,52 @@ class PreviewRenderer(private val context: Context) {
                     }
                     val adjustment = frame?.adjustment ?: material.adjust
 
+                    // Fase 2: text animation from Material.animation. Keyframes
+                    // win over the animation when both exist (the clip was
+                    // already replaced by the keyframe above). Fade / slide /
+                    // pop adjust the clip directly, so the export engine —
+                    // which also calls buildState per frame — gets them free.
+                    // Typewriter is handled by the bitmap renderer through
+                    // typewriterChars below.
+                    var animatedClip = clip
+                    var typewriterChars = -1
+                    val animation = material.animation
+                    if (frame == null && animation != null &&
+                        (kind == LayerKind.TEXT || kind == LayerKind.STICKER)
+                    ) {
+                        val animDuration =
+                            if (animation.durationUs > 0) animation.durationUs else 500_000L
+                        val progress =
+                            (localUs.toFloat() / animDuration.toFloat()).coerceIn(0f, 1f)
+                        when (animation.type.lowercase()) {
+                            "fade" -> animatedClip =
+                                clip.copy(alpha = clip.alpha * progress)
+                            "slide" -> animatedClip = clip.copy(
+                                transform = Transform(
+                                    clip.transform.x,
+                                    // Project Y grows downwards: start below
+                                    // and rise into place.
+                                    clip.transform.y + (1f - progress) * 0.18f,
+                                ),
+                            )
+                            "pop" -> {
+                                val scale = 0.7f + 0.3f * progress
+                                animatedClip = clip.copy(
+                                    scale = Scale(
+                                        clip.scale.x * scale,
+                                        clip.scale.y * scale,
+                                    ),
+                                    alpha = clip.alpha * progress,
+                                )
+                            }
+                            "typewriter" -> if (kind == LayerKind.TEXT) {
+                                val total = material.content.length
+                                typewriterChars =
+                                    (progress * total).toInt().coerceIn(0, total)
+                            }
+                        }
+                    }
+
                     trackLayers += RenderLayer(
                         segmentId = segment.id,
                         materialId = segment.materialId,
@@ -217,7 +333,7 @@ class PreviewRenderer(private val context: Context) {
                         uri = resolvedUris[segment.materialId] ?: material.path,
                         content = material.content,
                         payload = material.resourceId,
-                        clip = clip,
+                        clip = animatedClip,
                         adjustment = adjustment,
                         filter = filterSpec,
                         sourceStartUs = segment.source.start,
@@ -230,6 +346,10 @@ class PreviewRenderer(private val context: Context) {
                         targetStartUs = segment.target.start,
                         targetDurationUs = segment.target.duration,
                         speed = segment.speed,
+                        textStyle = material.textStyle,
+                        animationType = animation?.type ?: "none",
+                        typewriterChars = typewriterChars,
+                        speedSpec = material.speedSpec,
                     )
                 }
                 layers += applyTransitions(project, track.segments, trackLayers, playheadUs)

@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Terjemahan Bahasa Indonesia (Fase 2, 8 Des 2026). -->
+<resources>
+    <string name="app_name">OpenCut</string>
+
+    <!-- Home -->
+    <string name="home_title">Proyek</string>
+    <string name="home_new_project">Proyek baru</string>
+    <string name="home_empty">Belum ada proyek. Ketuk Proyek baru untuk mulai mengedit.</string>
+    <string name="home_subtitle">Editor video open source</string>
+    <string name="home_free_badge">GRATIS SELAMANYA</string>
+    <string name="home_refresh">Segarkan</string>
+    <string name="home_delete">Hapus</string>
+    <string name="home_clips">%1$d klip · %2$s</string>
+    <string name="home_open">Buka</string>
+    <string name="home_account">Akun</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_title">OpenCut</string>
+    <string name="onboarding_subtitle">Editor video open source</string>
+    <string name="onboarding_free_title">Semuanya gratis</string>
+    <string name="onboarding_free_body">Tanpa langganan, tanpa kredit, tanpa watermark.</string>
+    <string name="onboarding_account_title">Tanpa akun</string>
+    <string name="onboarding_account_body">Edit offline dan simpan draf di perangkat ini.</string>
+    <string name="onboarding_open_title">Open source</string>
+    <string name="onboarding_open_body">Lisensi MIT, bisa diaudit dan di-fork.</string>
+    <string name="onboarding_guest">Lanjut tanpa akun</string>
+    <string name="onboarding_account">Buat akun lokal</string>
+
+    <!-- Account -->
+    <string name="account_title">Akun</string>
+    <string name="account_guest">Tamu</string>
+    <string name="account_guest_body">Kamu mengedit sebagai tamu. Semuanya tersedia dan tidak ada yang diunggah.</string>
+    <string name="account_name_label">Nama tampilan</string>
+    <string name="account_name_hint">Namamu</string>
+    <string name="account_save">Simpan</string>
+    <string name="account_saved">Profil tersimpan</string>
+    <string name="account_sign_out">Hapus profil lokal</string>
+    <string name="account_language">Bahasa</string>
+    <string name="account_language_system">Ikuti bahasa perangkat</string>
+    <string name="account_language_en">English</string>
+    <string name="account_language_id">Bahasa Indonesia</string>
+    <string name="account_language_ar">العربية</string>
+    <string name="account_about">Tentang</string>
+    <string name="account_version">Versi %1$s</string>
+    <string name="account_licence">Lisensi MIT · gratis selamanya</string>
+
+    <!-- Editor chrome -->
+    <string name="editor_back">Kembali</string>
+    <string name="editor_undo">Urungkan</string>
+    <string name="editor_redo">Ulangi</string>
+    <string name="editor_export">Ekspor</string>
+    <string name="editor_preview">Pratinjau</string>
+    <string name="editor_play">Putar</string>
+    <string name="editor_pause">Jeda</string>
+    <string name="editor_split">Pisah</string>
+    <string name="editor_duplicate">Duplikat</string>
+    <string name="editor_delete">Hapus</string>
+
+    <!-- Dock tools -->
+    <string name="tool_media">Media</string>
+    <string name="tool_template">Template</string>
+    <string name="tool_audio">Audio</string>
+    <string name="tool_text">Teks</string>
+    <string name="tool_sticker">Stiker</string>
+    <string name="tool_filter">Filter</string>
+    <string name="tool_effect">Efek</string>
+    <string name="tool_adjust">Sesuaikan</string>
+    <string name="tool_transition">Transisi</string>
+    <string name="tool_speed">Kecepatan</string>
+    <string name="tool_volume">Volume</string>
+    <string name="tool_crop">Potong</string>
+    <string name="tool_ratio">Rasio</string>
+    <string name="tool_canvas">Kanvas</string>
+    <string name="tool_animate">Animasi</string>
+    <string name="tool_keyframe">Keyframe</string>
+    <string name="tool_duplicate">Duplikat</string>
+    <string name="tool_delete">Hapus</string>
+    <string name="tool_split">Pisah</string>
+
+    <!-- Media panel -->
+    <string name="media_add_video">Video</string>
+    <string name="media_add_photo">Foto</string>
+    <string name="media_add_audio">Audio</string>
+    <string name="media_browse">Telusuri</string>
+    <string name="media_browse_title">Di perangkat ini</string>
+    <string name="media_all">Semua</string>
+    <string name="media_empty">Tidak ada media di perangkat ini.</string>
+    <string name="media_add">Tambah</string>
+    <string name="media_hint">Video dan foto masuk ke trek video, file audio ke trek audio.</string>
+
+    <!-- Audio panel -->
+    <string name="audio_add">Tambah audio</string>
+    <string name="audio_volume">Volume</string>
+    <string name="audio_mute">Bisukan</string>
+    <string name="audio_unmute">Bunyikan</string>
+    <string name="audio_caption">Buat caption otomatis</string>
+    <string name="audio_caption_hint">Mendeteksi jeda suara dan menambah satu caption per bagian. Ini BUKAN transkripsi kata-per-kata — isi sendiri teksnya.</string>
+    <string name="audio_caption_working">Mendengarkan jeda suara…</string>
+    <string name="audio_caption_done">%1$d caption ditambahkan. Ketuk caption untuk mengedit teksnya.</string>
+    <string name="audio_caption_none">Tidak ada suara di klip ini.</string>
+    <string name="audio_caption_failed">Audio klip ini tidak bisa dibaca.</string>
+
+    <!-- Speed panel -->
+    <string name="speed_normal">Normal 1x</string>
+    <string name="speed_slow">Lambat 0,5x</string>
+    <string name="speed_fast">Cepat 2x</string>
+    <string name="speed_ramp_up">Ramp lambat → cepat</string>
+    <string name="speed_ramp_down">Ramp cepat → lambat</string>
+    <string name="speed_hint">Ramp mengubah kecepatan secara halus di dalam klip: lambat di awal, cepat di akhir (atau sebaliknya).</string>
+
+    <!-- Text panel -->
+    <string name="text_hint">Ketik sesuatu</string>
+    <string name="text_add">Tambah</string>
+    <string name="text_edit_label">Edit teks</string>
+    <string name="text_edit_hint">Ketik teks untuk layer ini</string>
+    <string name="text_animation_label">Animasi teks</string>
+    <string name="text_animation_none">Tanpa animasi</string>
+    <string name="text_animation_fade">Fade</string>
+    <string name="text_animation_slide">Geser dari bawah</string>
+    <string name="text_animation_pop">Pop</string>
+    <string name="text_animation_typewriter">Ketik per huruf</string>
+    <string name="text_drag_hint">Seret teks di pratinjau untuk memindahkannya.</string>
+
+    <!-- Template panel -->
+    <string name="template_title">Template sekali ketuk</string>
+    <string name="template_apply">Pakai template</string>
+    <string name="template_replace">Ganti dengan Video / Foto</string>
+    <string name="template_slot_hint">Ini slot kosong. Ketuk “Ganti dengan Video / Foto” untuk mengisinya.</string>
+    <string name="template_replace_hint">Pilih video atau foto untuk mengisi slot yang dipilih.</string>
+
+    <!-- Stickers -->
+    <string name="sticker_circle">Lingkaran</string>
+    <string name="sticker_square">Kotak</string>
+    <string name="sticker_star">Bintang</string>
+    <string name="sticker_heart">Hati</string>
+    <string name="sticker_arrow">Panah</string>
+    <string name="sticker_sparkle">Kilau</string>
+
+    <!-- Filters -->
+    <string name="filter_none">Tanpa filter</string>
+    <string name="filter_warm">Hangat</string>
+    <string name="filter_cool">Dingin</string>
+    <string name="filter_vivid">Vivid</string>
+    <string name="filter_mono">Mono</string>
+    <string name="filter_sepia">Sepia</string>
+    <string name="filter_vintage">Vintage</string>
+
+    <!-- Effects -->
+    <string name="effect_none">Tanpa efek</string>
+    <string name="effect_bright">Terangkan</string>
+    <string name="effect_dark">Gelapkan</string>
+    <string name="effect_punch">Punch</string>
+    <string name="effect_soft">Lembut</string>
+    <string name="effect_vignette">Vignette</string>
+    <string name="effect_grain">Grain</string>
+
+    <!-- Adjust -->
+    <string name="adjust_brightness">Kecerahan</string>
+    <string name="adjust_contrast">Kontras</string>
+    <string name="adjust_saturation">Saturasi</string>
+    <string name="adjust_temperature">Suhu</string>
+    <string name="adjust_highlights">Highlight</string>
+    <string name="adjust_shadows">Bayangan</string>
+    <string name="adjust_fade">Fade</string>
+    <string name="adjust_vignette">Vignette</string>
+    <string name="adjust_grain">Grain</string>
+
+    <!-- Transition -->
+    <string name="transition_none">Tanpa transisi</string>
+    <string name="transition_fade">Fade</string>
+    <string name="transition_dissolve">Cross dissolve</string>
+    <string name="transition_slow">Dissolve lambat</string>
+    <string name="transition_hint">Transisi memudarkan klip sebelumnya ke klip yang dipilih.</string>
+
+    <!-- Crop -->
+    <string name="crop_scale">Skala</string>
+    <string name="crop_rotation">Rotasi</string>
+    <string name="crop_opacity">Opasitas</string>
+
+    <!-- Keyframes -->
+    <string name="keyframe_position">Posisi</string>
+    <string name="keyframe_scale">Skala</string>
+    <string name="keyframe_opacity">Opasitas</string>
+    <string name="keyframe_adjust">Sesuaikan</string>
+    <string name="keyframe_hint">Keyframe disimpan di posisi playhead. Pindah playhead lalu tambah keyframe lain untuk menganimasikan layer.</string>
+
+    <!-- Hints -->
+    <string name="hint_select_layer">Pilih dulu layer di timeline.</string>
+
+    <!-- Export -->
+    <string name="export_title">Ekspor</string>
+    <string name="export_resolution">Resolusi</string>
+    <string name="export_frame_rate">Frame rate</string>
+    <string name="export_frame_rate_value">%1$d fps</string>
+    <string name="export_start">Ekspor</string>
+    <string name="export_cancel">Batal</string>
+    <string name="export_done">Ekspor selesai</string>
+    <string name="export_failed">Ekspor gagal</string>
+    <string name="export_progress">Mengekspor… %1$d%%</string>
+    <string name="export_saved">Tersimpan di %1$s</string>
+    <string name="export_open">Buka</string>
+    <string name="export_opening">Menyiapkan…</string>
+
+    <!-- Common -->
+    <string name="common_cancel">Batal</string>
+    <string name="common_ok">OK</string>
+    <string name="common_save">Simpan</string>
+    <string name="common_reset">Reset</string>
+    <string name="common_done">Selesai</string>
+    <string name="common_untitled">Tanpa judul</string>
+</resources>

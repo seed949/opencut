@@ -380,6 +380,12 @@ fun AccountScreen(
                     modifier = Modifier.weight(1f),
                 )
                 LanguageChip(
+                    label = stringResource(R.string.account_language_id),
+                    selected = language == AppLanguage.INDONESIAN,
+                    onClick = { onLanguage(AppLanguage.INDONESIAN) },
+                    modifier = Modifier.weight(1f),
+                )
+                LanguageChip(
                     label = stringResource(R.string.account_language_ar),
                     selected = language == AppLanguage.ARABIC,
                     onClick = { onLanguage(AppLanguage.ARABIC) },

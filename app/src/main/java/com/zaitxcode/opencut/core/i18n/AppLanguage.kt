@@ -18,6 +18,9 @@ enum class AppLanguage(val tag: String?) {
     /** English. */
     ENGLISH("en"),
 
+    /** Indonesian (Fase 2, 8 Des 2026). */
+    INDONESIAN("id"),
+
     /** Arabic, with a right to left layout. */
     ARABIC("ar"),
     ;

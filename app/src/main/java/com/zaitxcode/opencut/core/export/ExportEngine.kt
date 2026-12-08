@@ -152,7 +152,10 @@ class ExportEngine(private val context: Context) {
                         }
                         decoder?.let {
                             val offset = playheadUs - layer.targetStartUs
-                            val sourceTime = layer.sourceStartUs + (offset * layer.speed).toLong()
+                            // Ramp-aware source mapping (Fase 2): the same
+                            // sourceTimeUs() the preview renderer uses, so
+                            // exported video matches the preview.
+                            val sourceTime = layer.sourceTimeUs(offset)
                             // Seeking on every frame would be far too slow, so the
                             // decoder is only repositioned when it drifted away.
                             if (!it.isNear(sourceTime)) it.seekTo(sourceTime)
@@ -162,7 +165,8 @@ class ExportEngine(private val context: Context) {
                         }
                     }
 
-                    else -> textures.getOrPut(layer.segmentId) {
+                    // Typewriter layers re-render per visible character count.
+                    else -> textures.getOrPut("${layer.segmentId}:${layer.typewriterChars}") {
                         com.zaitxcode.opencut.core.render.GlUtil.createTextureFromBitmap(
                             com.zaitxcode.opencut.core.render.LayerBitmaps.render(layer),
                         )

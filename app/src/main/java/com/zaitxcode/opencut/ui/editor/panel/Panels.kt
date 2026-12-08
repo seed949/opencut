@@ -33,6 +33,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,11 +48,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.zaitxcode.opencut.R
+import com.zaitxcode.opencut.core.editor.TEMPLATES
 import com.zaitxcode.opencut.core.media.DeviceMedia
 import com.zaitxcode.opencut.core.media.DeviceMediaItem
 import com.zaitxcode.opencut.core.media.MediaKind
 import com.zaitxcode.opencut.core.model.Adjustment
 import com.zaitxcode.opencut.core.model.KeyframeKind
+import com.zaitxcode.opencut.core.model.MaterialKind
 import com.zaitxcode.opencut.core.model.Project
 import com.zaitxcode.opencut.core.model.Segment
 import com.zaitxcode.opencut.ui.editor.EditorViewModel
@@ -62,6 +65,7 @@ import kotlinx.coroutines.withContext
 /** The tools that can open a panel from the dock. */
 enum class Tool {
     MEDIA,
+    TEMPLATE,
     AUDIO,
     TEXT,
     STICKER,
@@ -97,8 +101,9 @@ fun PanelHost(
     ) {
         when (tool) {
             Tool.MEDIA -> MediaPanel(viewModel)
+            Tool.TEMPLATE -> TemplatePanel(selectedSegment, viewModel)
             Tool.AUDIO -> AudioPanel(selectedSegment, viewModel)
-            Tool.TEXT -> TextPanel(viewModel)
+            Tool.TEXT -> TextPanel(selectedSegment, viewModel)
             Tool.STICKER -> StickerPanel(viewModel)
             Tool.FILTER -> FilterPanel(selectedSegment, viewModel)
             Tool.EFFECT -> EffectPanel(selectedSegment, viewModel)
@@ -336,13 +341,44 @@ private fun AudioPanel(selectedSegment: Segment?, viewModel: EditorViewModel) {
                 onClick = { viewModel.setMuted(!selectedSegment.muted) },
             )
         }
+        // Fase 2: auto captions from speech-pause detection. Only shown for
+        // clips that actually carry audio.
+        val material = viewModel.selectedMaterial()
+        val hasAudio = material?.kind == MaterialKind.AUDIO ||
+            (material?.kind == MaterialKind.VIDEO && material.hasAudio)
+        if (hasAudio && material?.path?.isNotBlank() == true) {
+            val captionStatus by viewModel.captionStatus.collectAsState()
+            val captionCount by viewModel.captionCount.collectAsState()
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                ToolChip(
+                    label = stringResource(R.string.audio_caption),
+                    selected = false,
+                    onClick = { viewModel.autoCaption() },
+                )
+            }
+            when (captionStatus) {
+                EditorViewModel.CaptionStatus.WORKING ->
+                    Hint(stringResource(R.string.audio_caption_working))
+                EditorViewModel.CaptionStatus.DONE ->
+                    Hint(stringResource(R.string.audio_caption_done, captionCount))
+                EditorViewModel.CaptionStatus.NONE ->
+                    Hint(stringResource(R.string.audio_caption_none))
+                EditorViewModel.CaptionStatus.FAILED ->
+                    Hint(stringResource(R.string.audio_caption_failed))
+                EditorViewModel.CaptionStatus.IDLE -> Unit
+            }
+            Hint(stringResource(R.string.audio_caption_hint))
+        }
     }
 }
 
 // ------------------------------------------------------------------- text ---
 
 @Composable
-private fun TextPanel(viewModel: EditorViewModel) {
+private fun TextPanel(selectedSegment: Segment?, viewModel: EditorViewModel) {
     var text by remember { mutableStateOf("") }
     Column {
         PanelTitle(stringResource(R.string.tool_text))
@@ -370,6 +406,57 @@ private fun TextPanel(viewModel: EditorViewModel) {
                     }
                 },
             )
+        }
+        // Fase 2: edit the text of the selected text layer and pick its
+        // entrance animation (visible in the preview and in the export).
+        val material = viewModel.selectedMaterial()
+        if (selectedSegment != null && material?.kind == MaterialKind.TEXT) {
+            var editText by remember(selectedSegment.id, material.content) {
+                mutableStateOf(material.content)
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                OutlinedTextField(
+                    value = editText,
+                    onValueChange = { editText = it },
+                    placeholder = { Text(stringResource(R.string.text_edit_hint)) },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+                ToolChip(
+                    label = stringResource(R.string.text_edit_label),
+                    selected = false,
+                    onClick = { viewModel.updateText(editText) },
+                )
+            }
+            val currentAnimation = material.animation?.type ?: "none"
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                val animations = listOf(
+                    "none" to R.string.text_animation_none,
+                    "fade" to R.string.text_animation_fade,
+                    "slide" to R.string.text_animation_slide,
+                    "pop" to R.string.text_animation_pop,
+                    "typewriter" to R.string.text_animation_typewriter,
+                )
+                items(animations.size) { index ->
+                    val (type, labelRes) = animations[index]
+                    ToolChip(
+                        label = stringResource(labelRes),
+                        selected = currentAnimation == type,
+                        onClick = { viewModel.setTextAnimation(type) },
+                    )
+                }
+            }
+            Hint(stringResource(R.string.text_drag_hint))
         }
     }
 }
@@ -630,6 +717,107 @@ private fun SpeedPanel(selectedSegment: Segment?, viewModel: EditorViewModel) {
                     onClick = { viewModel.setSpeed(speed) },
                 )
             }
+        }
+        // Fase 2: one-tap speed presets and smooth ramps (video clips only).
+        val material = viewModel.selectedMaterial()
+        if (material?.kind == MaterialKind.VIDEO) {
+            val isRamp = material.speedSpec != null
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                item {
+                    ToolChip(
+                        label = stringResource(R.string.speed_normal),
+                        selected = selectedSegment.speed == 1f && !isRamp,
+                        onClick = { viewModel.setSpeed(1f) },
+                    )
+                }
+                item {
+                    ToolChip(
+                        label = stringResource(R.string.speed_slow),
+                        selected = selectedSegment.speed == 0.5f && !isRamp,
+                        onClick = { viewModel.setSpeed(0.5f) },
+                    )
+                }
+                item {
+                    ToolChip(
+                        label = stringResource(R.string.speed_fast),
+                        selected = selectedSegment.speed == 2f && !isRamp,
+                        onClick = { viewModel.setSpeed(2f) },
+                    )
+                }
+                item {
+                    ToolChip(
+                        label = stringResource(R.string.speed_ramp_up),
+                        selected = isRamp && material.speedSpec?.curvePoints?.firstOrNull()?.y == 0.5f,
+                        onClick = { viewModel.setSpeedRamp("ramp-up") },
+                    )
+                }
+                item {
+                    ToolChip(
+                        label = stringResource(R.string.speed_ramp_down),
+                        selected = isRamp && material.speedSpec?.curvePoints?.firstOrNull()?.y == 2f,
+                        onClick = { viewModel.setSpeedRamp("ramp-down") },
+                    )
+                }
+            }
+            Hint(stringResource(R.string.speed_hint))
+        }
+    }
+}
+
+// -------------------------------------------------------------- template ---
+
+@Composable
+private fun TemplatePanel(selectedSegment: Segment?, viewModel: EditorViewModel) {
+    val slotLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri -> uri?.let { viewModel.importSlotMedia(listOf(it)) } }
+    Column {
+        PanelTitle(stringResource(R.string.template_title))
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            items(TEMPLATES.size) { index ->
+                val template = TEMPLATES[index]
+                Column(horizontalAlignment = Alignment.Start) {
+                    ToolChip(
+                        label = template.name,
+                        selected = false,
+                        onClick = { viewModel.applyTemplate(template.id) },
+                    )
+                    Text(
+                        text = template.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+                    )
+                }
+            }
+        }
+        // Filling an empty slot: pick a video or photo for the selected slot.
+        if (selectedSegment != null && viewModel.isTemplateSlot()) {
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                ToolChip(
+                    label = stringResource(R.string.template_replace),
+                    selected = false,
+                    onClick = {
+                        slotLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
+                        )
+                    },
+                )
+            }
+            Hint(stringResource(R.string.template_slot_hint))
         }
     }
 }

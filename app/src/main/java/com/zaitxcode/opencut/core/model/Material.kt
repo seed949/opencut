@@ -71,6 +71,13 @@ data class Material(
     val curves: CurvesSpec? = null,
     /** Sticker or effect animation descriptor. */
     val animation: AnimationSpec? = null,
+    /**
+     * Text rendering style for TEXT materials. Empty means the default style
+     * (white bold, centred, soft shadow). `"drama"` renders a bold white
+     * subtitle with a black outline at the bottom centre of the canvas,
+     * the house style of SeedTV family dramas (added Fase 2, 8 Des 2026).
+     */
+    val textStyle: String = "",
     /** Transition descriptor (used by segments referencing a transition material). */
     val transition: TransitionSpec? = null,
     /** Effect strength in 0..1 for effect materials. */

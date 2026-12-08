@@ -99,18 +99,46 @@ object LayerBitmaps {
     // ------------------------------------------------------------------ text ---
 
     private fun drawText(canvas: Canvas, layer: RenderLayer, width: Int, height: Int) {
-        val content = layer.content.ifBlank { " " }
+        // Typewriter: only the first N characters are visible yet.
+        val full = layer.content.ifBlank { " " }
+        val content = if (layer.typewriterChars >= 0) {
+            full.take(layer.typewriterChars).ifBlank { " " }
+        } else {
+            full
+        }
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             textSize = height * 0.06f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
-            setShadowLayer(height * 0.01f, 0f, height * 0.005f, Color.argb(160, 0, 0, 0))
+        }
+        val drama = layer.textStyle == "drama"
+        if (drama) {
+            // Drama subtitle (Fase 2): thick black outline, no soft shadow,
+            // so the text stays readable over any scene.
+            paint.setShadowLayer(0f, 0f, 0f, Color.TRANSPARENT)
+        } else {
+            paint.setShadowLayer(height * 0.01f, 0f, height * 0.005f, Color.argb(160, 0, 0, 0))
         }
         val lines = wrap(content, paint, width * 0.86f)
         val lineHeight = paint.textSize * 1.25f
-        var baseline = height / 2f - (lines.size - 1) * lineHeight / 2f
+        // Drama subtitles sit at the bottom centre; default text is centred.
+        var baseline = if (drama) {
+            height * 0.86f - (lines.size - 1) * lineHeight
+        } else {
+            height / 2f - (lines.size - 1) * lineHeight / 2f
+        }
         for (line in lines) {
+            if (drama) {
+                // Outline pass, then fill pass.
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = paint.textSize * 0.09f
+                paint.strokeJoin = Paint.Join.ROUND
+                paint.color = Color.BLACK
+                canvas.drawText(line, width / 2f, baseline, paint)
+                paint.style = Paint.Style.FILL
+                paint.color = Color.WHITE
+            }
             canvas.drawText(line, width / 2f, baseline, paint)
             baseline += lineHeight
         }

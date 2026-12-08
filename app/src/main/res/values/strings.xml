@@ -38,6 +38,7 @@
     <string name="account_language">Language</string>
     <string name="account_language_system">System default</string>
     <string name="account_language_en">English</string>
+    <string name="account_language_id">Bahasa Indonesia</string>
     <string name="account_language_ar">العربية</string>
     <string name="account_about">About</string>
     <string name="account_version">Version %1$s</string>
@@ -57,6 +58,7 @@
 
     <!-- Dock tools -->
     <string name="tool_media">Media</string>
+    <string name="tool_template">Template</string>
     <string name="tool_audio">Audio</string>
     <string name="tool_text">Text</string>
     <string name="tool_sticker">Sticker</string>
@@ -91,10 +93,40 @@
     <string name="audio_volume">Volume</string>
     <string name="audio_mute">Mute</string>
     <string name="audio_unmute">Unmute</string>
+    <string name="audio_caption">Make auto captions</string>
+    <string name="audio_caption_hint">Detects speech pauses and adds one caption per part. This is NOT word-for-word transcription — fill in the text yourself.</string>
+    <string name="audio_caption_working">Listening for speech pauses…</string>
+    <string name="audio_caption_done">%1$d captions added. Tap a caption to edit its text.</string>
+    <string name="audio_caption_none">No speech found in this clip.</string>
+    <string name="audio_caption_failed">Could not read the audio of this clip.</string>
+
+    <!-- Speed panel -->
+    <string name="speed_normal">Normal 1x</string>
+    <string name="speed_slow">Slow 0.5x</string>
+    <string name="speed_fast">Fast 2x</string>
+    <string name="speed_ramp_up">Ramp slow → fast</string>
+    <string name="speed_ramp_down">Ramp fast → slow</string>
+    <string name="speed_hint">Ramp changes the speed smoothly inside the clip: slow at the start, fast at the end (or the other way around).</string>
 
     <!-- Text panel -->
     <string name="text_hint">Type something</string>
     <string name="text_add">Add</string>
+    <string name="text_edit_label">Edit text</string>
+    <string name="text_edit_hint">Type the text for this layer</string>
+    <string name="text_animation_label">Text animation</string>
+    <string name="text_animation_none">None</string>
+    <string name="text_animation_fade">Fade</string>
+    <string name="text_animation_slide">Slide up</string>
+    <string name="text_animation_pop">Pop</string>
+    <string name="text_animation_typewriter">Typewriter</string>
+    <string name="text_drag_hint">Drag the text on the preview to move it.</string>
+
+    <!-- Template panel -->
+    <string name="template_title">One-tap templates</string>
+    <string name="template_apply">Use template</string>
+    <string name="template_replace">Replace with video / photo</string>
+    <string name="template_slot_hint">This is an empty slot. Tap “Replace with video / photo” to fill it.</string>
+    <string name="template_replace_hint">Pick a video or photo to fill the selected slot.</string>
 
     <!-- Stickers -->
     <string name="sticker_circle">Circle</string>

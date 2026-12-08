@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.zaitxcode.opencut.core.model.MaterialKind
 import com.zaitxcode.opencut.core.model.Project
 import com.zaitxcode.opencut.core.model.Segment
+import com.zaitxcode.opencut.core.model.TrackType
 import kotlin.math.max
 import kotlin.math.roundToLong
 import androidx.compose.ui.res.stringResource
@@ -69,6 +70,10 @@ fun TimelineView(
     onDuplicate: () -> Unit,
     onMoveSegment: (String, Long) -> Unit,
     onTrimSegment: (String, Long, Long) -> Unit,
+    /** Waveform peaks per material id (Fase 2, 8 Des 2026). */
+    waveforms: Map<String, List<Float>> = emptyMap(),
+    /** Called with the incoming segment id when a transition box is tapped. */
+    onTransitionTap: (String) -> Unit = {},
 ) {
     val density = LocalDensity.current
     val visibleDurationUs = max(project.durationUs, 5_000_000L)
@@ -129,6 +134,19 @@ fun TimelineView(
                 .height(TRACK_HEIGHT * project.tracks.size.coerceAtLeast(1))
                 .pointerInput(visibleDurationUs, project.tracks) {
                     detectTapGestures { offset ->
+                        // A tap on a transition box opens the transition panel
+                        // for the incoming clip (Fase 2, 8 Des 2026).
+                        val transitionHit = transitionHitTest(
+                            project = project,
+                            x = offset.x,
+                            y = offset.y,
+                            pxPerSecond = pxPerSecond,
+                            trackHeightPx = trackHeightPx,
+                        )
+                        if (transitionHit != null) {
+                            onTransitionTap(transitionHit)
+                            return@detectTapGestures
+                        }
                         // Tapping a clip selects it; tapping empty space scrubs.
                         val hit = hitTest(
                             project = project,
@@ -208,7 +226,7 @@ fun TimelineView(
                     },
             ) {
                 trackWidthPx = size.width
-                drawTracks(project, pxPerSecond, selectedSegmentId, dragState)
+                drawTracks(project, pxPerSecond, selectedSegmentId, dragState, waveforms)
             }
         }
     }
@@ -289,6 +307,7 @@ private fun DrawScope.drawTracks(
     pxPerSecond: Float,
     selectedSegmentId: String?,
     dragState: DragState?,
+    waveforms: Map<String, List<Float>> = emptyMap(),
 ) {
     val trackHeight = size.height / project.tracks.size.coerceAtLeast(1)
     project.tracks.forEachIndexed { index, track ->
@@ -345,8 +364,80 @@ private fun DrawScope.drawTracks(
                     style = Stroke(width = 2f),
                 )
             }
+            // Fase 2: audio waveform inside audio clips and videos with audio.
+            val peaks = material?.let { waveforms[it.id] }
+            if (peaks != null && peaks.isNotEmpty() &&
+                (material.kind == MaterialKind.AUDIO ||
+                    (material.kind == MaterialKind.VIDEO && material.hasAudio))
+            ) {
+                val centerY = top + trackHeight / 2f
+                val maxBarH = (trackHeight - 16f).coerceAtLeast(2f)
+                val step = width / peaks.size.toFloat()
+                var bx = left
+                for (peak in peaks) {
+                    val barH = (peak * maxBarH).coerceAtLeast(1f)
+                    drawLine(
+                        color = Color.White.copy(alpha = 0.6f),
+                        start = Offset(bx + step / 2f, centerY - barH / 2f),
+                        end = Offset(bx + step / 2f, centerY + barH / 2f),
+                        strokeWidth = 1.5f,
+                    )
+                    bx += step
+                    if (bx > left + width) break
+                }
+            }
+        }
+        // Fase 2: transition boxes between consecutive video clips. A filled
+        // white box means a transition is set; an outline means none yet.
+        // Tapping one selects the incoming clip and opens the transition panel.
+        if (track.type == TrackType.VIDEO) {
+            val boxSize = 14f
+            for (i in 1 until track.segments.size) {
+                val incoming = track.segments[i]
+                val boundaryX = incoming.target.start / 1_000_000f * pxPerSecond
+                val boxTop = top + trackHeight / 2f - boxSize / 2f
+                val boxLeft = boundaryX - boxSize / 2f
+                if (incoming.transitionInId != null) {
+                    drawRoundRect(
+                        color = Color.White,
+                        topLeft = Offset(boxLeft, boxTop),
+                        size = Size(boxSize, boxSize),
+                        cornerRadius = CornerRadius(3f, 3f),
+                    )
+                } else {
+                    drawRoundRect(
+                        color = Color.White.copy(alpha = 0.85f),
+                        topLeft = Offset(boxLeft, boxTop),
+                        size = Size(boxSize, boxSize),
+                        cornerRadius = CornerRadius(3f, 3f),
+                        style = Stroke(width = 1.5f),
+                    )
+                }
+            }
         }
     }
+}
+
+/**
+ * Finds the transition box under a pointer position.
+ * Returns the id of the incoming segment, or null.
+ */
+private fun transitionHitTest(
+    project: Project,
+    x: Float,
+    y: Float,
+    pxPerSecond: Float,
+    trackHeightPx: Float,
+): String? {
+    val trackIndex = (y / trackHeightPx).toInt()
+    val track = project.tracks.getOrNull(trackIndex) ?: return null
+    if (track.type != TrackType.VIDEO) return null
+    for (i in 1 until track.segments.size) {
+        val incoming = track.segments[i]
+        val boundaryX = incoming.target.start / 1_000_000f * pxPerSecond
+        if (kotlin.math.abs(x - boundaryX) <= 10f) return incoming.id
+    }
+    return null
 }
 
 /** Formats microseconds as `m:ss.f`. */

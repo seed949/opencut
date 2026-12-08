@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.Crop
+import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.EmojiEmotions
 import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.material.icons.filled.MusicNote
@@ -53,11 +54,12 @@ private data class DockEntry(
 /**
  * Every tool of the editor.
  *
- * The list is laid out on two rows of six so that all of them stay visible: a tool
- * that has to be discovered by scrolling is a tool that does not exist for most of
- * the users.
+ * The list is laid out on two rows (seven and six) so that all of them stay
+ * visible: a tool that has to be discovered by scrolling is a tool that does
+ * not exist for most of the users.
  */
 private val dockEntries = listOf(
+    DockEntry(Tool.TEMPLATE, R.string.tool_template, Icons.Default.Dashboard),
     DockEntry(Tool.MEDIA, R.string.tool_media, Icons.Default.OndemandVideo),
     DockEntry(Tool.AUDIO, R.string.tool_audio, Icons.Default.MusicNote),
     DockEntry(Tool.TEXT, R.string.tool_text, Icons.Default.TextFields),
@@ -72,7 +74,7 @@ private val dockEntries = listOf(
     DockEntry(Tool.KEYFRAME, R.string.tool_keyframe, Icons.Default.Videocam),
 )
 
-private const val TOOLS_PER_ROW = 6
+private const val TOOLS_PER_ROW = 7
 
 /**
  * The tool bar at the bottom of the editor.

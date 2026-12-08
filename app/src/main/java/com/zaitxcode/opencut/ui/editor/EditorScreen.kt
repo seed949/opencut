@@ -57,6 +57,7 @@ fun EditorScreen(
     val selectedSegmentId by viewModel.selectedSegmentId.collectAsStateWithLifecycle()
     val canUndo by viewModel.canUndo.collectAsStateWithLifecycle()
     val canRedo by viewModel.canRedo.collectAsStateWithLifecycle()
+    val waveforms by viewModel.waveforms.collectAsStateWithLifecycle()
 
     LaunchedEffect(projectId) {
         if (!viewModel.isOpen) {
@@ -64,6 +65,21 @@ fun EditorScreen(
                 .projectStore
                 .readProject(projectId)
             viewModel.open(existing ?: newProject("Untitled"))
+        }
+    }
+
+    // Fase 2: lazily compute timeline waveforms for audio clips (once per material).
+    LaunchedEffect(project) {
+        val uris = viewModel.uris.value
+        for (track in project.tracks) {
+            for (segment in track.segments) {
+                val material = project.materials.find(segment.materialId) ?: continue
+                val isAudio = material.kind == com.zaitxcode.opencut.core.model.MaterialKind.AUDIO ||
+                    (material.kind == com.zaitxcode.opencut.core.model.MaterialKind.VIDEO && material.hasAudio)
+                if (!isAudio || material.path.isBlank()) continue
+                val uri = uris[material.id]?.toString() ?: material.path
+                viewModel.requestWaveform(material.id, uri, segment.source.start, segment.source.end)
+            }
         }
     }
 
@@ -97,6 +113,11 @@ fun EditorScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
+            selectedSegment = viewModel.selectedSegment,
+            selectedMaterialKind = viewModel.selectedMaterial()?.kind,
+            onDragLayer = viewModel::dragLayer,
+            onDragEnd = viewModel::endDragLayer,
+            onDragCancel = viewModel::cancelDragLayer,
         )
 
         DockBar(
@@ -124,6 +145,11 @@ fun EditorScreen(
             onDuplicate = viewModel::duplicate,
             onMoveSegment = viewModel::moveSegment,
             onTrimSegment = viewModel::trimSegment,
+            waveforms = waveforms,
+            onTransitionTap = { segmentId ->
+                viewModel.select(segmentId)
+                activeTool = Tool.TRANSITION
+            },
         )
     }
 }
