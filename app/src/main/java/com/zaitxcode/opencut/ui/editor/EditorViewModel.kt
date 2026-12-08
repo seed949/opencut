@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import com.zaitxcode.opencut.core.audio.AudioAnalysis
 import com.zaitxcode.opencut.core.media.ClipThumbnails
 import com.zaitxcode.opencut.core.editor.CaptionSegment
 import com.zaitxcode.opencut.core.editor.EditorStore

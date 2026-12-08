@@ -366,7 +366,10 @@ private fun DrawScope.drawTracks(
             if (thumbs != null && thumbs.isNotEmpty() &&
                 (material?.kind == MaterialKind.VIDEO || material?.kind == MaterialKind.IMAGE)
             ) {
-                val clipPath = Path().apply {
+                // NOTE: the path variable must NOT be named `clipPath` — a local
+                // of that name shadows DrawScope.clipPath and the call below
+                // stops resolving (compile error, Fase 3 fix 1).
+                val clipOutline = Path().apply {
                     addRoundRect(
                         RoundRect(
                             left, clipTop, left + width, clipTop + clipHeight,
@@ -374,7 +377,7 @@ private fun DrawScope.drawTracks(
                         ),
                     )
                 }
-                clipPath(clipPath) {
+                clipPath(clipOutline) {
                     var x = left
                     var index = 0
                     while (x < left + width) {

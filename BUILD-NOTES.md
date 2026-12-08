@@ -119,3 +119,57 @@ dengan keystore yang sama dari Fase 1; naikkan versionName (mis. `1.1.0-seed`);
 buat GitHub Release baru dengan APK. Kalau satu fitur mentok/berisiko merusak
 build, JANGAN korbankan keseluruhan — lewati fitur itu, catat alasannya di sini,
 dan lanjutkan fitur lain. Verifikasi tiap fitur dengan build yang sukses.
+
+---
+
+## FASE 3 — tampilan ala CapCut (Seed: "Gas, ubah tampilannya", 8 Des 2026 20:53 WIB)
+
+**Tujuan:** bikin tampilan editor mirip CapCut — layout dan pola interaksi umum
+saja (3 zona, filmstrip, toolbar bawah, tema gelap). TIDAK memakai logo, nama,
+atau aset proprietary CapCut/ByteDance; merek dan identitas fork (OpenCut)
+tetap dipertahankan. Riset tampilan dari `~/workspace/dorry-editor-fix/riset-capcut-youtube-20261208.md`
+(deskripsi/ringkasan tertulis video YouTube, BUKAN decompile, BUKAN tontonan
+langsung atas gambar bergerak).
+
+**Status: DIMULAI 8 Des 2026 ~20:55 WIB.**
+
+### Perubahan UI yang masuk
+
+1. **Layout 3 zona (EditorScreen.kt):** urutan sekarang — Top bar → Preview
+   BESAR → Transport row → Timeline filmstrip → Panel tool (kalau aktif) →
+   Dock di paling bawah. Dulu dock ada di atas timeline dengan 2 baris tool.
+2. **Timeline filmstrip (TimelineView.kt + core/media/Thumbnails.kt baru):**
+   klip VIDEO/IMAGE menampilkan frame-nya sendiri yang di-tile sepanjang klip
+   (MediaMetadataRetriever, 6 frame per segmen, maks 160 px, cache per segmen
+   di ViewModel, dihitung malas di background seperti waveform). Tint warna
+   tipis (alpha 0,25) di atas frame supaya jenis klip tetap kebaca; kalau
+   thumbnail gagal/belum ada, jatuh kembali ke blok warna polos. Waveform,
+   kotak transisi, dan border klip terpilih tetap seperti semula.
+3. **Dock satu baris (DockBar.kt):** 13 tool dalam satu LazyRow horizontal
+   yang bisa di-scroll (ikon + label, lebar 62 dp per tombol), bukan grid 2
+   baris lagi. Tool yang aktif tetap ditandai warna aksen.
+4. **Transport row (EditorScreen.kt):** tombol play/pause + waktu
+   `saat ini / total` + rasio kanvas di bawah preview. Tombol play yang dulu
+   melayang di atas preview DIHAPUS supaya video tidak ketutup.
+5. **Tombol Export pill (EditorScreen.kt):** tombol Export di kanan atas
+   sekarang pill berisi warna aksen + teks putih tebal, bukan lagi teks biasa.
+6. **Tema gelap (Theme.kt):** background hitam pekat (#000000), surface
+   #1B1B1E, surfaceVariant #2E2E33, onSurfaceVariant lebih terang; aksen biru
+   fork (#3A7AFE) dipertahankan.
+7. **Panel jadi bottom sheet (Panels.kt):** sudut atas membulat 16 dp +
+   gagang kecil (handle) di tengah atas panel, seperti sheet CapCut.
+8. **Yang TIDAK diubah:** semua fitur fungsional Fase 2 (template, auto
+   caption, animasi teks, drag teks di preview, speed ramp, kotak transisi,
+   waveform, bahasa Indonesia), package `com.zaitxcode.opencut`, dan merek
+   OpenCut. Tidak ada tool kontekstual yang hilang-timbul (toolbar tetap
+   menampilkan semua tool seperti sebelumnya, hanya bentuknya berubah).
+
+### Build & rilis
+
+- Commit lokal `8a2464e` (9 file), push via Git Data API script
+  `/tmp/push_opencut_v120.py` → remote main `3204149f05a3118a4c7cfc3db476fb0d41fd6845`.
+- versionName `1.2.0-seed`, versionCode `6` (app/build.gradle.kts).
+- Tag `v1.2.0-seed` → commit di atas (memicu release.yml).
+- Keystore SAMA dengan Fase 1/2 (GitHub Secrets, fingerprint
+  `B9:7D:B7:6C:31:0D:55:BA:CD:4E:F2:86:99:50:C7:D7:D6:E1:86:E2:2F:EB:17:CC:72:B7:7F:29:7A:45:A3:09`).
+  Tidak ada keystore baru.
